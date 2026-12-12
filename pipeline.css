@@ -11,3 +11,10 @@ body:has(#mode option[value=pipeline]:checked) main{max-width:980px}
 .pipePort:before,.pipePort[data-side=out]:after{content:"";width:9px;height:9px;border-radius:50%;background:#73f3c8;box-shadow:0 0 0 2px #101c32;flex:none}.pipePort[data-side=out]:before{display:none}.pipePort[data-type=data]:before,.pipePort[data-type=data]:after{background:#ffcd78}.pipePort.armed{background:#524fa1;color:white}
 .pipe-controls{border:1px solid #dce4f2;padding:10px;border-radius:12px}.pipe-controls summary{font-weight:680}.pipe-controls label{margin:8px 0 2px;display:block}.pipe-controls select,.pipe-controls input{width:100%}#pipeFeatures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 9px}#pipeFeatures label{font-size:13px}
 @media(max-width:550px){#pipeCanvas{height:625px}.pipeNode{width:43%}.pipeMeta{font-size:10px}}
+.pipe-source-section{border:1px solid #dce4f2;padding:12px;border-radius:14px}.pipe-source-section h3{font-size:16px}.pipe-source-section button{margin-top:6px}
+.pipe-grid,.pipe-rack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.pipe-grid input{display:block;width:100%;border:1px solid #ccd7ee;border-radius:8px;background:#f7f9ff;padding:8px}
+.pipe-rack select{width:100%;min-width:0}.source-card{padding:8px;border:1px solid #dbe3f3;border-radius:11px;overflow-wrap:anywhere;min-width:0}.source-card label{display:block}.source-card p{margin-top:4px}
+#pipeReceipt{border:1px solid #ccd9f3;background:#f4f7fe;border-radius:12px;padding:10px}
+#pipeReceipt summary{font-weight:750}#pipeReceipt p{margin:5px 0;overflow-wrap:anywhere}#pipeReceipt small{display:block}
+.pipeNode[data-kind=chip] .pipeMeta{min-height:57px}.pipeNode[data-kind=chip] .pipeHead{font-size:12px}

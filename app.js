@@ -1,6 +1,6 @@
 
 const $=id=>document.getElementById(id), H=Hybrid;
-const state={a:null,b:null,historyFile:null,report:null,artifact:null,busy:false,loading:false,shortlist:[],family:null,selected:null};
+const state={a:null,b:null,historyFile:null,report:null,artifact:null,busy:false,loading:false,shortlist:[],family:null,selected:null,familyCatalog:null};
 const labels={a:'Parent A',b:'Parent B',historyFile:'History'};
 const el=(tag,t,cls)=>{const n=document.createElement(tag);n.textContent=t;if(cls)n.className=cls;return n};
 let dbPromise;
@@ -20,7 +20,9 @@ async function io(mode,fn){
  });
 }
 const get=k=>io('readonly',s=>s.get(k)), put=(k,v)=>io('readwrite',s=>s.put(v,k));
+const catalogKey=()=>[state.a?.hash,state.b?.hash,state.historyFile?.hash].join('|');
 function setup(){
+ if(state.familyCatalog?.key!==catalogKey())state.familyCatalog=null;
  const locked=state.busy||state.loading;
  for(const id of ['a','b','historyFile','bundle','mode','method','confirm','forget'])$(id).disabled=locked;
  for(const button of $('shortlist').querySelectorAll('button'))button.disabled=locked;
@@ -114,15 +116,16 @@ function exposed(p,ledger){
  const w=p.windows[1];
  return ledger.some(x=>x.market===p.scope.market&&w.start<x.end&&w.end>x.start);
 }
-async function consume(p){
+async function consume(p,earlierOnly=false){
  try{
   const d=await db();
   return await new Promise((res,rej)=>{
    const tx=d.transaction('files','readwrite'), batch=tx.objectStore('files'), read=batch.get('ledger');
    let fresh=false;
    read.onsuccess=()=>{
-    const prior=read.result||[];fresh=!exposed(p,prior);
-    batch.put([...prior,{market:p.scope.market,start:p.windows[0].start,end:p.windows[1].end}],'ledger');
+    const prior=read.result||[];fresh=!earlierOnly&&!exposed(p,prior);
+    const period={market:p.scope.market,start:p.windows[0].start,end:p.windows[earlierOnly?0:1].end};
+    if(!prior.some(x=>x.market===period.market&&x.start<=period.start&&x.end>=period.end))batch.put([...prior,period],'ledger');
    };
    tx.oncomplete=()=>res({fresh,saved:true});
    tx.onabort=tx.onerror=()=>rej(tx.error);
@@ -184,6 +187,8 @@ $('run').onclick=async()=>{
   await new Promise(r=>setTimeout(r,30));
   if(family){
    state.family=await H.family(a,b,p,i=>$('formStatus').textContent='Earlier replay · branch candidate '+i+' of 6');
+   await consume(p,true);
+   state.familyCatalog={key:catalogKey(),entries:await H.familySources(a,b,p,state.family)};
    renderFamily(state.family);
    $('formStatus').textContent='Earlier replay complete. Choose one finalist and confirm the reserved dates.';
   }else{
@@ -193,6 +198,7 @@ $('run').onclick=async()=>{
  }catch(e){$('formStatus').textContent=e.message||'Replay could not finish.';}
  finally{state.busy=false;setup();}
 };
+$('familyToPipeline').onclick=()=>{$('mode').value='pipeline';$('mode').onchange();$('pipeline').scrollIntoView({block:'start'});};
 $('finalRun').onclick=()=>{if(!$('finalRun').disabled&&state.family)void finish(state.selected,state.family);};
 function render(){
  const p=state.report, r=p.result;

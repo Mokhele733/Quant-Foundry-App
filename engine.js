@@ -92,8 +92,22 @@
   }
   return best;
  }
+ const generated=new WeakMap();
+ function pipelineCheck(a,b,p){
+  require(a&&b&&a.hash!==b.hash&&a.value.chip_id!==b.value.chip_id,'Choose two different source chips.');
+  for(const c of [a,b]){
+   const origin=generated.get(c);
+   if(origin){
+    require(origin===p,'Build the family again with this replay.');
+    require(p.windows[1].start>c.value.training.end_date_utc,'Family training overlaps reserved dates.');
+   }else{
+    require(c.value.supported_setups.some(s=>s.market===p.scope.market&&s.timeframe===p.scope.timeframe),'Both inputs must match the replay market and timeframe.');
+    require(p.windows[0].start>c.value.training.end_date_utc,'Use earlier replay dates after this source chip finished training.');
+   }
+  }
+ }
  function pipeline(a,b,p,recipe){
-  check(a,b,p);
+  pipelineCheck(a,b,p);
   const A=affine(a.value,p.features),B=affine(b.value,p.features);
   const pick=(x,y,key)=>key==='a'?x:key==='b'?y:(1-recipe.wB)*x+recipe.wB*y;
   const m={w:p.features.map((n,i)=>pick(A.w[i],B.w[i],recipe.features[n])),b:pick(A.b,B.b,recipe.bias),wB:recipe.wB,recipe};
@@ -124,6 +138,32 @@
   }
   return {models,baselines};
  }
+ async function familySources(a,b,p,f){
+  check(a,b,p);
+  const parentStats=f.baselines.slice(1).map(row=>row[2]);
+  const roots=[a,b].map((c,i)=>({chip:c,metrics:parentStats[i],scenarios:f.baselines[i+1],name:'Original '+(i?'B':'A'),
+    roots:[{chip_id:c.value.chip_id,sha256:c.hash,share:1}]}));
+  const offspring=await Promise.all(f.models.map(async m=>{
+   const fingerprint=await hash(JSON.stringify([a.hash,b.hash,p.scope,p.windows[0].start,p.windows[0].end,p.windows[0].source_hashes,m.w,m.b,m.cut]));
+   const envelope=await payload(a,b,p,m,'QF-FAMILY-'+fingerprint.slice(0,16));
+   const chip={value:JSON.parse(envelope.payload),hash:envelope.sha256};
+   generated.set(chip,p);
+   return {chip,metrics:m.metrics[2],scenarios:m.metrics,name:'Offspring '+m.id,generation:m.id,lineage:m.parent,
+     roots:roots.map((entry,i)=>({...entry.roots[0],share:i?m.wB:1-m.wB}))};
+  }));
+  return [...roots,...offspring];
+ }
+ function shares(recipe,inputs,features){
+  return Object.fromEntries([...features,'base_score'].map(key=>{
+   const side=key==='base_score'?recipe.bias:recipe.features[key];
+   const b=side==='a'?0:side==='b'?1:recipe.wB, pair=[1-b,b], combined=new Map();
+   inputs.forEach((input,i)=>input.roots.forEach(root=>{
+    const old=combined.get(root.sha256);
+    combined.set(root.sha256,{...root,share:(old?.share||0)+root.share*pair[i]});
+   }));
+   return [key,{inputs:inputs.map((input,i)=>({chip_id:input.chip.value.chip_id,share:pair[i]})),originals:[...combined.values()].filter(x=>x.share>0)}];
+  }));
+ }
  async function bundle(text){
   const q=JSON.parse(text);
   require(q?.format==='qf_hybrid_bundle'&&q.version===1&&Array.isArray(q.chips)&&q.chips.length>=1&&q.chips.length<=3,'Choose a Quant Foundry iPhone pack with 1–3 chips.');
@@ -146,19 +186,22 @@
   const failures=[];
   if(p.windows[0].rows.length<100)failures.push('Calibration had fewer than 100 setups.');
   results.forEach((r,i)=>{const c=r[3],n=['Recorded spread','1.5× spread','Worse fills'][i];
-   if(c.positions<100)failures.push(n+': fewer than 100 hybrid positions.');
+   const min=Math.max(100,m.recipe?.limits?.min_positions||0);
+   const cap=m.recipe?.limits?.max_drawdown_r;
+   if(c.positions<min)failures.push(n+': fewer than '+min+' hybrid positions.');
+   if(typeof cap==='number'&&c.drawdown_r>cap+1e-9)failures.push(n+': hybrid drawdown exceeded your '+cap+'R cap.');
    if(c.net_r<=0||r.slice(0,3).some(x=>c.net_r<=x.net_r+1e-9))failures.push(n+': return did not beat every baseline.');
    if(r.slice(0,3).some(x=>c.drawdown_r>x.drawdown_r+1e-9))failures.push(n+': drawdown was worse than a baseline.');
   });
   return {results,failures,passed:failures.length===0};
  }
- async function payload(a,b,p,m){
-  const c=chip({chip_id:'QF-MOBILE-HYB-'+crypto.randomUUID().slice(0,8),strategy_id:'smc_bos',feature_contract:'smc_bos_ohlc_v1',inputs:p.features,
+ async function payload(a,b,p,m,id='QF-MOBILE-HYB-'+crypto.randomUUID().slice(0,8)){
+  const c=chip({chip_id:id,strategy_id:'smc_bos',feature_contract:'smc_bos_ohlc_v1',inputs:p.features,
     scaler:{mean:[0,0,0,0,0],scale:[1,1,1,1,1]},model:{type:'logistic_linear',weights:m.w,bias:m.b,cutoff_logit:m.cut},
     supported_setups:[p.scope],training:{start_date_utc:[a.value.training.start_date_utc,b.value.training.start_date_utc].sort()[0],
       end_date_utc:new Date((day(p.windows[0].end)-86400)*1000).toISOString().slice(0,10)},research_only:true});
   const body=JSON.stringify(c);
   return {format:'hero_brain_chip',version:1,payload:body,sha256:await hash(body)};
  }
- g.Hybrid={require,hash,open,chip,pack,check,trial,family,bundle,pipeline,evaluate,payload,play};
+ g.Hybrid={require,hash,open,chip,pack,check,trial,family,familySources,shares,bundle,pipelineCheck,pipeline,evaluate,payload,play};
 })(globalThis);

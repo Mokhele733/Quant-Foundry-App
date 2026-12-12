@@ -9,7 +9,57 @@ window.Pipe=(()=>{
   out:['Hybrid output','result',[['out.in','Chip','ready']],[]]
  };
  const modelInputs=['mix.a','mix.b','gate.mix','gate.data','out.in'];
- let armed=null,drag=null,float=null,candidate=null,ticket=0,ident='', message='',running=false;
+ let armed=null,drag=null,float=null,candidate=null,ticket=0,ident='', message='',running=false,lastRecipe=null;
+ const sourceSelect={},sourceStats={},sourceDetails={},chosen={};
+ for(const side of ['a','b']){
+  const pane=el('div','','source-card'),label=el('label','Source '+side.toUpperCase()),select=document.createElement('select');
+  select.id='pipeSource-'+side;label.htmlFor=select.id;
+  const stats=el('p','','note'),details=el('details','',''),table=el('div','','');
+  details.append(el('summary','Earlier replay details','note'),table);
+  pane.append(label,select,stats,details);$('pipeRack').append(pane);
+  sourceSelect[side]=select;sourceStats[side]=stats;sourceDetails[side]=table;
+  select.onchange=()=>{chosen[side]=select.value;changed();};
+ }
+ function catalog(){return state.familyCatalog?.entries||[];}
+ function input(side){return catalog().find(x=>x.chip.hash===chosen[side]);}
+ function scopeText(p){return p.scope.market+' · '+p.scope.timeframe;}
+ function limits(){
+  return {max_drawdown_r:$('pipeMaxDd').value===''?null:Math.max(0,Number($('pipeMaxDd').value)),
+    min_positions:Math.max(1,Math.trunc(Number($('pipeMinN').value)||1))};
+ }
+ function updateRack(lock){
+  const entries=catalog(),p=state.historyFile?.value;
+  const rule=limits(),dd=rule.max_drawdown_r??Infinity,n=rule.min_positions;
+  const ranked=entries.filter(e=>e.generation&&e.metrics.drawdown_r<=dd&&e.metrics.positions>=n)
+    .sort((a,b)=>b.metrics.net_r-a.metrics.net_r||a.metrics.drawdown_r-b.metrics.drawdown_r||b.metrics.positions-a.metrics.positions||a.generation.localeCompare(b.generation));
+  const options=entries.slice(0,2).concat(ranked);
+  $('pipeRanking').hidden=!entries.length;$('pipeRack').hidden=!entries.length;
+  $('pipeToFamily').disabled=lock;
+  for(const id of ['pipeMinN','pipeMaxDd'])$(id).disabled=lock;
+  $('pipeCatalogNote').textContent=entries.length?'Earlier replay · '+scopeText(p)+' · '+p.windows[0].start+' to '+p.windows[0].end+' UTC.':'Build Family on the earlier window to rank offspring here.';
+  $('pipeRankRule').textContent=ranked.length+' of '+Math.max(0,entries.length-2)+' offspring meet your filters. Ranked by net R under tougher costs. Originals stay available. Final export applies your cap and at least 100 positions in every scenario.';
+  for(const [i,side] of ['a','b'].entries()){
+   const select=sourceSelect[side];
+   if(options.length&&!options.some(e=>e.chip.hash===chosen[side]))chosen[side]=options[i].chip.hash;
+   const signature=options.map(x=>x.chip.hash).join('|');
+   if(select.dataset.options!==signature){
+    select.dataset.options=signature;select.replaceChildren(...options.map((item,j)=>{
+     const o=el('option',(j>1?'#'+(j-1)+' · ':'')+item.name);o.value=item.chip.hash;return o;
+    }));
+   }
+   select.value=chosen[side]||'';select.disabled=lock;
+   const item=input(side);
+   sourceStats[side].textContent=item?fmt(item.metrics)+' · '+scopeText(p)+' · '+item.chip.value.chip_id:'';
+   const table=sourceDetails[side];
+   if(table.dataset.source!==(item?.chip.hash||'')){
+    table.dataset.source=item?.chip.hash||'';
+    table.replaceChildren(...(item?.scenarios||[]).map((m,j)=>el('p',['Recorded spread','1.5× spread','Worse fills'][j]+': '+fmt(m),'note')));
+   }
+  }
+ }
+ $('pipeToFamily').onclick=()=>{$('mode').value='family';$('mode').onchange();$('run').scrollIntoView({block:'center'});};
+ for(const id of ['pipeMaxDd','pipeMinN'])$(id).oninput=()=>changed();
+
  function port(side,name,label,type){
   const n=el('button',label,'pipePort');n.type='button';n.dataset.side=side;n.dataset.type=type;n.dataset.port=name;
   n.setAttribute('aria-label',specs[name.split('.')[0]][0]+' '+label+' '+(side==='out'?'output':'input'));
@@ -40,7 +90,7 @@ window.Pipe=(()=>{
   wrap.append(l,s);$('pipeFeatures').append(wrap);selectors[key]=s;
  }
  function changed(msg=''){
-  ticket++;candidate=null;message=msg;$('pipeConfirm').checked=false;$('pipePreview').hidden=true;
+  ticket++;candidate=null;lastRecipe=null;message=msg;$('pipeReceipt').hidden=true;$('pipeConfirm').checked=false;$('pipePreview').hidden=true;
   state.artifact=null;state.report=null;$('report').hidden=true;sync();
  }
  function link(src,dst){
@@ -79,7 +129,7 @@ window.Pipe=(()=>{
    path.setAttribute('d',`M ${a[0]} ${a[1]} C ${a[0]+k} ${a[1]}, ${b[0]-k} ${b[1]}, ${b[0]} ${b[1]}`);
    path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width','2.5');if(ghost)path.setAttribute('stroke-dasharray','5 4');svg.append(path);
   }
-  for(const [inlet,outlet] of Object.entries(wire))line(xy(outlet),xy(inlet),ports[outlet].dataset.type==='data'?'#ffcd78':'#73f3c8');
+  for(const [inlet,outlet] of Object.entries(wire))line(xy(outlet),xy(inlet),ports[outlet].dataset.type==='data'?'var(--world-data, #ffcd78)':'var(--world-signal, #73f3c8)');
   if(float&&armed)line(xy(armed),[float[0]-r.left,float[1]-r.top],'#b4a8ff',true);
   for(const [id,p] of Object.entries(ports))p.classList.toggle('armed',id===armed);
  }
@@ -95,18 +145,23 @@ window.Pipe=(()=>{
  }
  new ResizeObserver(()=>layout()).observe(board);
  function blocker(){
-  if(!state.a||!state.b||!state.historyFile)return 'Load history and two parents above.';
-  try{H.check(state.a,state.b,state.historyFile.value);}catch(e){return e.message;}
+  if(!state.a||!state.b||!state.historyFile)return 'Load history and two original parents above.';
+  if(!catalog().length)return 'Run Family first to create the source shortlist and backtest results.';
+  try{H.pipelineCheck(input('a')?.chip,input('b')?.chip,state.historyFile.value);}catch(e){return e.message;}
   if(!modelInputs.every(id=>wire[id]))return 'Wire both parents into Feature mix, then wire Mix and Earlier history into Setup filter. Connect its chip to Hybrid output.';
   return '';
  }
  function sync(){
-  const key=[state.a?.hash,state.b?.hash,state.historyFile?.hash].join('|');
-  if(key!==ident){ident=key;ticket++;candidate=null;$('pipeConfirm').checked=false;$('pipePreview').hidden=true;message='';}
+  const key=catalogKey();
+  if(key!==ident){ident=key;ticket++;candidate=null;lastRecipe=null;delete chosen.a;delete chosen.b;$('pipeConfirm').checked=false;$('pipePreview').hidden=true;$('pipeReceipt').hidden=true;message='';}
   const lock=running||state.busy||state.loading;
   const p=state.historyFile?.value;
-  nodes.a.meta.textContent=state.a?.value.chip_id||'Choose or import above';
-  nodes.b.meta.textContent=state.b?.value.chip_id||'Choose or import above';
+  updateRack(lock);
+  for(const side of ['a','b']){
+   const e=input(side);
+   nodes[side].head.textContent='Source '+side.toUpperCase()+(e?' · '+e.name:'');
+   nodes[side].meta.textContent=e?p.scope.timeframe+' · '+fmt(e.metrics):'Choose a ranked source above';
+  }
   nodes.data.meta.textContent=p?p.scope.market+' · '+p.scope.timeframe:'Import a pack above';
   nodes.mix.meta.textContent='Pick which parent supplies each input';
   nodes.gate.meta.textContent='Learn cutoff from earlier dates';
@@ -115,7 +170,7 @@ window.Pipe=(()=>{
   $('pipeStatus').textContent=message||why||'Pipeline wired. Build a hybrid and preview it on earlier data.';
   for(const n of [...Object.values(ports),...Object.values(selectors),$('pipeReset'),$('pipeWeight'),$('pipeBias'),$('pipeGate')])n.disabled=lock;
   $('pipeBuild').disabled=lock||!!why;
-  $('pipeSave').disabled=!candidate||lock;
+  $('pipeSave').disabled=!lastRecipe||lock;
   $('pipeConfirm').disabled=!candidate||lock;
   $('pipeFinal').disabled=!candidate||!$('pipeConfirm').checked||lock;
   layout();
@@ -131,23 +186,40 @@ window.Pipe=(()=>{
   try{
    await new Promise(r=>setTimeout(r,30));
    if(ticket!==revision)return;
-   const a=state[wire['mix.a'][0]],b=state[wire['mix.b'][0]],p=state.historyFile.value;
-   const recipe={format:'qf_pipeline_recipe',version:1,parents:[a.value.chip_id,b.value.chip_id],parent_sha256:[a.hash,b.hash],history_sha256:state.historyFile.hash,scope:p.scope,wires:{...wire},wB:Number($('pipeWeight').value)/100,features:Object.fromEntries(Object.entries(selectors).map(([k,s])=>[k,s.value])),bias:$('pipeBias').value,gate:$('pipeGate').value};
+   const sources=[input(wire['mix.a'][0]),input(wire['mix.b'][0])], [a,b]=sources.map(s=>s.chip),p=state.historyFile.value;
+   const recipe={format:'qf_pipeline_recipe',version:1,parents:[a.value.chip_id,b.value.chip_id],parent_sha256:[a.hash,b.hash],history_sha256:state.historyFile.hash,scope:p.scope,limits:limits(),wires:{...wire},wB:Number($('pipeWeight').value)/100,features:Object.fromEntries(Object.entries(selectors).map(([k,s])=>[k,s.value])),bias:$('pipeBias').value,gate:$('pipeGate').value};
+   recipe.contributions=H.shares(recipe,sources,p.features);
+   recipe.source_cards=sources.map(s=>({chip_id:s.chip.value.chip_id,name:s.name,branch:s.lineage||null,earlier_stress:s.metrics,earlier_scenarios:s.scenarios}));
    const v=H.pipeline(a,b,p,recipe);
-   candidate={...v,a,b};$('pipeConfirm').checked=false;
+   await consume(p,true);
+   if(ticket!==revision)return;
+   candidate={...v,a,b};lastRecipe=recipe;
+   showReceipt(recipe);$('pipeConfirm').checked=false;
    const box=$('pipePreview');box.replaceChildren(el('h3','Earlier replay · tougher costs','scenario'));
    for(const [i,m] of v.metrics.entries())box.append(el('p',['No chip','Mix input A','Mix input B','Custom hybrid'][i]+': '+fmt(m),'note'));
    box.hidden=false;message='Hybrid built. Check the preview before opening the reserved test.';
   }catch(e){candidate=null;$('pipePreview').hidden=true;message=e.message;}
   finally{running=false;sync();}
  };
- $('pipeSave').onclick=()=>{if(candidate)save('Hybrid-Lab-pipeline-recipe.json',candidate.model.recipe);};
+ function showReceipt(recipe){
+  const box=$('pipeReceipt'),details=el('details','',''),labels={...featureNames,base_score:'Base score'};
+  const pc=n=>Number((n*100).toFixed(1))+'%';
+  details.open=true;details.append(el('summary','Contribution breakdown'));
+  details.append(el('p','Shares describe the inputs to the score, not profit attribution.','note'));
+  for(const [name,row] of Object.entries(recipe.contributions)){
+   const p=el('p',labels[name]+': '+row.inputs.map((x,i)=>pc(x.share)+' '+recipe.source_cards[i].name).join(' / '),'note');
+   if(recipe.source_cards.some(x=>x.branch))p.append(el('small','Original lineage: '+row.originals.map(x=>pc(x.share)+' '+x.chip_id).join(' / ')));
+   details.append(p);
+  }
+  box.replaceChildren(details);box.hidden=false;
+ }
+ $('pipeSave').onclick=()=>{if(lastRecipe)save('Hybrid-Lab-pipeline-recipe.json',lastRecipe);};
  $('pipeFinal').onclick=async()=>{
   if($('pipeFinal').disabled)return;
   const c=candidate;
   await finish(c.model,null,[c.a,c.b]);
   candidate=null;$('pipeConfirm').checked=false;message='Reserved test finished. This window is now used on this device.';sync();
  };
- return {sync,invalidate(){ticket++;candidate=null;message='';$('pipePreview').hidden=true;$('pipeConfirm').checked=false;}};
+ return {sync,invalidate(){ticket++;candidate=null;lastRecipe=null;message='';$('pipeReceipt').hidden=true;$('pipePreview').hidden=true;$('pipeConfirm').checked=false;}};
 })();
 Pipe.sync();
