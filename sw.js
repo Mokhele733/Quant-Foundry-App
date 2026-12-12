@@ -1,5 +1,5 @@
 
-const KEY='qf-hybrid-offline-v4', FILES=['./','./engine.js?v=3','./app.js?v=3','./manifest.webmanifest','./icon.png'];
+const KEY='qf-hybrid-offline-v5', FILES=['./','./engine.js?v=5','./app.js?v=5','./manifest.webmanifest','./icon.png','./pipeline.js','./pipeline.css'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(KEY);
  for(const file of FILES){

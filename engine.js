@@ -70,22 +70,39 @@
   let best=null;
   for(const wB of weights){
    const m={w:A.w.map((w,i)=>(1-wB)*w+wB*B.w[i]),b:(1-wB)*A.b+wB*B.b,wB};
-   const L=logits(m,rows), S=[...L].sort((x,y)=>x-y);
-   for(const retain of [.3,.5,.7]){
-    const point=S[Math.floor((S.length-1)*(1-retain))];
-    // Windows calibrates in probability units, with the midpoint below a tie.
-    const logistic=x=>1/(1+Math.exp(-x));
-    let k=S.length-1;while(k>=0&&S[k]>=point)k--;
-    const pr=k>=0?(logistic(point)+logistic(S[k]))/2:logistic(point);
-    const cut=clip(Math.log(pr/(1-pr)));
-    const M=scenarios.map(([s,f])=>play(rows,L,cut,s,f));
-    if(M.some(x=>!x.positions))continue;
-    const q=Math.min(...M.map(x=>x.net_r)), dd=Math.max(...M.map(x=>x.drawdown_r));
-    if(!best||q>best.q||(q===best.q&&dd<best.dd))best={...m,retain,cut,q,dd};
-   }
+   const candidate=calibrate(m,rows,[.3,.5,.7]);
+   if(candidate&&(!best||candidate.q>best.q||(candidate.q===best.q&&candidate.dd<best.dd)))best=candidate;
   }
   require(best,'The calibration data did not produce an executable blend.');
   return best;
+ }
+ function calibrate(m,rows,retentions){
+  const L=logits(m,rows), S=[...L].sort((x,y)=>x-y);
+  let best=null;
+  for(const retain of retentions){
+   const point=S[Math.floor((S.length-1)*(1-retain))];
+   const logistic=x=>1/(1+Math.exp(-x));
+   let k=S.length-1;while(k>=0&&S[k]>=point)k--;
+   const pr=k>=0?(logistic(point)+logistic(S[k]))/2:logistic(point);
+   const cut=clip(Math.log(pr/(1-pr)));
+   const M=scenarios.map(([s,f])=>play(rows,L,cut,s,f));
+   if(M.some(x=>!x.positions))continue;
+   const q=Math.min(...M.map(x=>x.net_r)), dd=Math.max(...M.map(x=>x.drawdown_r));
+   if(!best||q>best.q||(q===best.q&&dd<best.dd))best={...m,retain,cut,q,dd};
+  }
+  return best;
+ }
+ function pipeline(a,b,p,recipe){
+  check(a,b,p);
+  const A=affine(a.value,p.features),B=affine(b.value,p.features);
+  const pick=(x,y,key)=>key==='a'?x:key==='b'?y:(1-recipe.wB)*x+recipe.wB*y;
+  const m={w:p.features.map((n,i)=>pick(A.w[i],B.w[i],recipe.features[n])),b:pick(A.b,B.b,recipe.bias),wB:recipe.wB,recipe};
+  require(m.w.every(w=>valid(w,-1e6,1e6))&&valid(m.b,-1e6,1e6),'This mix exceeds the portable chip limits.');
+  const rows=p.windows[0].rows,c=calibrate(m,rows,recipe.gate==='auto'?[.3,.5,.7]:[Number(recipe.gate)]);
+  require(c,'No executable hybrid on the earlier data. Try a different mix or filter.');
+  const arms=[null,parentLogits(a.value,p.features,rows),parentLogits(b.value,p.features,rows),logits(c,rows)];
+  const cuts=[0,A.cut,B.cut,c.cut];
+  return {model:c,metrics:arms.map((v,i)=>play(rows,v,cuts[i],true,true))};
  }
  async function family(a,b,p,progress=()=>{}){
   check(a,b,p);
@@ -143,5 +160,5 @@
   const body=JSON.stringify(c);
   return {format:'hero_brain_chip',version:1,payload:body,sha256:await hash(body)};
  }
- g.Hybrid={require,hash,open,chip,pack,check,trial,family,bundle,evaluate,payload,play};
+ g.Hybrid={require,hash,open,chip,pack,check,trial,family,bundle,pipeline,evaluate,payload,play};
 })(globalThis);

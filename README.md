@@ -1,21 +1,18 @@
-# Quant Foundry Mobile · Offline Hybrid Lab
+# Quant Foundry Mobile — Hybrid Lab pipeline
 
-This is the phone app only. It does not replace the Windows app or connect to MT5. GitHub Pages serves the app files; your phone builds the hybrids and replays the history. No account, API key, or server is needed to run this copy.
+## Update your existing GitHub Pages site
+1. Unzip this archive.
+2. Upload its **contents** to the same publishing folder in your existing `Quant-Foundry-App` repo. Replace matching app files and include the new `pipeline.js`, `pipeline.css`, and `.nojekyll`. Do not nest the extracted directory inside the publishing folder.
+3. Keep your current Pages settings. After GitHub Pages finishes deploying, reopen the same URL online and refresh. If an installed Home Screen app still shows the old version, close it and reopen it online. Wait for **Offline ready** before going offline.
+4. Do not put your market data, chip packs, or secrets in the public repo. The app reads packs locally.
 
-## Get your GitHub link
+## Build one custom hybrid
+1. Import an iPhone pack (it already includes the replay history). Choose two compatible SMC parents. Individual imports are still supported.
+2. Select **Pipeline · custom hybrid**. Drag the nodes by their titles. Drag from an output socket to an input on a PC, or tap the output then the input on an iPhone.
+3. Wire both parent **Chip** outputs to the two **Feature mix** inputs.
+4. Wire **Feature mix → Setup filter (Mix)** and **Replay history → Setup filter (Data)**. Finish with **Setup filter → Hybrid output**.
+5. Open **Fine-tune the mix**. Choose whether each feature's contribution comes from a blend, mix input A, or mix input B. Here A and B refer to the positions you wired into Feature mix. The share slider also controls the default base score blend. This combines learned coefficients on the same scale; it does not plug in backtest outcome statistics or splice individual winning trades.
+6. Click **Build & preview hybrid**. Compare with both parents and No chip on earlier dates. Optionally save the recipe JSON as a record of the mix and source IDs. A recipe is not an installable chip.
+7. If the reserved dates truly haven't been used for training, tuning or selection, confirm that and click **Backtest on reserved dates**. Save the report. **Save research chip** only unlocks if the same model beats all baselines after estimated costs without worse drawdown, with sufficient positions and unused dates. The device records used dates; it cannot see exposure on another device. A practice pack tests the workflow, not performance.
 
-1. Unzip the download. Make a **separate GitHub repository** (for example, `quant-foundry-mobile`) so your Hero Vision site is untouched.
-2. Upload the extracted files at the **root** of the repository, with `index.html`, `sw.js`, and the other app files side by side. Do not upload the ZIP itself. Include the empty `.nojekyll` file if your uploader shows it; this app also uses no Jekyll-only build steps.
-3. In the repository, go to **Settings → Pages**. Choose **Deploy from a branch**, then **main → / (root)** and **Save**. After deployment, click **Visit site** on the same page.
-4. The link will normally look like `https://YOUR-USERNAME.github.io/quant-foundry-mobile/`. Open the link ending in `/`, not the GitHub repository or a raw-file URL.
-
-On GitHub Free, a Pages repository and site are public. A link you don't share is not private. Upload only these app files, never your Brain Chips, broker history, results, or credentials.
-
-## On iPhone
-
-1. Open the published link online in **Safari**. Use **Share → Add to Home Screen**.
-2. While still online, open the app from the Home Screen and wait for **Offline ready**.
-3. In Quant Foundry on Windows, go to **Studio → Hybrid Lab → Prepare for iPhone**. Transfer a qualifying pack to **Files → On My iPhone**. You can also transfer your two portable chips and separate replay history.
-4. In the phone app, choose **Import an iPhone pack** and assign two parents. **Quick** builds one hybrid. **Family** compares up to six candidates on earlier dates and lets you choose one finalist for the reserved test. Nothing is sent back to GitHub.
-
-A new website address starts with empty app storage. Re-import your files on the GitHub copy and bring forward your own records of reserved dates; do not reuse dates previously used for final tests. Reopen online after an update before going offline again. Exported chips are research only. Backtests don't guarantee trading results.
+The portable chip is research-only. It does not trade or activate itself. Quick and Family modes still work independently. No MT5 connection is required on the phone.

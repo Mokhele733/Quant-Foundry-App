@@ -1,0 +1,13 @@
+.pipe-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.pipe-title button{font-size:13px}
+body:has(#mode option[value=pipeline]:checked) main{max-width:980px}
+#pipeCanvas{position:relative;overflow:hidden;isolation:isolate;height:510px;border:1px solid #425275;border-radius:16px;background:radial-gradient(circle at 70% 13%,#333563aa,transparent 55%),radial-gradient(circle,#a9bfff55 1px,transparent 1.5px) 0 0/21px 21px,#10192c;color:#eef4ff}
+#pipeLines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:1}
+.pipeNode{position:absolute;width:min(41%,174px);min-height:67px;background:#1b2a45;border:1px solid #536987;border-radius:10px;box-shadow:0 8px 16px #0005}
+.pipeHead{touch-action:none;cursor:grab;user-select:none;border-radius:10px 10px 0 0;background:#2d4565;font-size:13px;padding:5px 8px;font-weight:750}
+.pipeNode[data-kind=recipe] .pipeHead{background:#3a3972}.pipeNode[data-kind=data] .pipeHead{background:#544121}.pipeNode[data-kind=result] .pipeHead{background:#185442}
+.pipeMeta{font-size:11px;color:#d0def7;overflow-wrap:anywhere;padding:6px 8px;line-height:1.3}
+.pipePorts{display:flex;min-height:28px;justify-content:space-between}.pipeSide{display:flex;flex-direction:column}
+.pipePort{position:relative;z-index:2;min-height:34px;min-width:37px;padding:0 5px;border:0;background:transparent;color:#f3f6ff;font-size:10px;touch-action:none;white-space:nowrap;display:flex;align-items:center;gap:3px;font-weight:600}
+.pipePort:before,.pipePort[data-side=out]:after{content:"";width:9px;height:9px;border-radius:50%;background:#73f3c8;box-shadow:0 0 0 2px #101c32;flex:none}.pipePort[data-side=out]:before{display:none}.pipePort[data-type=data]:before,.pipePort[data-type=data]:after{background:#ffcd78}.pipePort.armed{background:#524fa1;color:white}
+.pipe-controls{border:1px solid #dce4f2;padding:10px;border-radius:12px}.pipe-controls summary{font-weight:680}.pipe-controls label{margin:8px 0 2px;display:block}.pipe-controls select,.pipe-controls input{width:100%}#pipeFeatures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 9px}#pipeFeatures label{font-size:13px}
+@media(max-width:550px){#pipeCanvas{height:625px}.pipeNode{width:43%}.pipeMeta{font-size:10px}}

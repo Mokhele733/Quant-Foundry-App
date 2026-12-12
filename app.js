@@ -25,7 +25,10 @@ function setup(){
  for(const id of ['a','b','historyFile','bundle','mode','method','confirm','forget'])$(id).disabled=locked;
  for(const button of $('shortlist').querySelectorAll('button'))button.disabled=locked;
  const family=$('mode').value==='family';
- $('blendRow').hidden=family;
+ const pipeline=$('mode').value==='pipeline';
+ $('pipeline').hidden=!pipeline;$('confirm').parentElement.hidden=pipeline;$('run').hidden=pipeline;
+ $('blendRow').hidden=family||pipeline;
+ if(window.Pipe)Pipe.sync();
  $('run').textContent=family?'Build family offline':'Build and backtest offline';
  $('finalRun').disabled=locked||!state.selected||!$('confirm').checked;
 
@@ -33,7 +36,8 @@ function setup(){
  $('aName').textContent=a?.value.chip_id||'Tap to import chip JSON';
  $('bName').textContent=b?.value.chip_id||'Tap to import chip JSON';
  $('child').textContent=a&&b?'✦ Parents linked':'✦ Awaiting both parents';
- $('historyDetails').textContent=p?p.scope.market+' '+p.scope.timeframe+' · '+p.windows.map(w=>w.start+' to '+w.end+' UTC').join(' / '):'On the PC use Hybrid Lab → Save offline iPhone history. Copy it and both chips into Files.';
+ $('historyFile').previousElementSibling.textContent=p?'Replace history (optional)':'Quant Foundry history JSON';
+ $('historyDetails').textContent=p?'History loaded · '+p.scope.market+' '+p.scope.timeframe+' · '+p.windows.map(w=>w.start+' to '+w.end+' UTC').join(' / '):'On the PC use Hybrid Lab → Save offline iPhone history. Copy it and both chips into Files.';
  $('run').disabled=true;
  if(a&&b&&p&&!locked&&(family||$('confirm').checked)){
   try{H.check(a,b,p);$('run').disabled=false;}
@@ -41,6 +45,7 @@ function setup(){
  }
 }
 function resetResults(){
+ window.Pipe?.invalidate();
  state.family=null;state.selected=null;state.artifact=null;state.report=null;
  $('report').hidden=true;$('family').hidden=true;
 }
@@ -146,8 +151,8 @@ function renderFamily(f){
  $('family').scrollIntoView({block:'nearest'});
 }
 function fmt(r){return r.net_r.toFixed(1)+'R net / '+r.drawdown_r.toFixed(1)+'R drop / '+r.positions+' trades';}
-async function finish(m,f){
- const a=state.a,b=state.b,history=state.historyFile,p=history.value;
+async function finish(m,f,pair=[state.a,state.b]){
+ const [a,b]=pair,history=state.historyFile,p=history.value;
  state.busy=true;state.artifact=null;state.report=null;$('report').hidden=true;
  if(f)$('family').hidden=true;
  setup();$('formStatus').textContent='Replaying the frozen finalist on reserved dates…';
@@ -160,6 +165,7 @@ async function finish(m,f){
     parents:[a.value.chip_id,b.value.chip_id],history_sha256:history.hash,
     windows:p.windows.map(({start,end,rows,source_hashes})=>({start,end,setups:rows.length,source_hashes})),
     blend:{parentB:m.wB,cutoff_logit:m.cut,retention_target:m.retain},
+    ...(m.recipe?{pipeline:m.recipe}:{}),
     ...(f?{family:{finalist:m.id,earlier_baselines:f.baselines,offspring:f.models.map(({id,parent,wB,cut,retain,metrics})=>({id,parent,parentB:wB,cutoff_logit:cut,retention_target:retain,metrics}))}}:{}),
     scenarios:['Recorded spread','1.5× spread','Worse fills (+0.25R per position)'],
     result:r,exposure,chip_sha256:state.artifact?.sha256??null};
@@ -191,7 +197,7 @@ $('finalRun').onclick=()=>{if(!$('finalRun').disabled&&state.family)void finish(
 function render(){
  const p=state.report, r=p.result;
  $('verdict').textContent=r.exportable?'Hybrid cleared the research gate':r.passed?'Research only: no fresh validation':'No hybrid qualified';
- $('summary').textContent=(p.family?p.family.finalist+' · ':'')+Math.round(p.blend.parentB*100)+'% from Parent B. Reserved replay: '+p.windows[1].start+' to '+p.windows[1].end+' UTC.';
+ $('summary').textContent=p.pipeline?'Custom pipeline · Reserved replay: '+p.windows[1].start+' to '+p.windows[1].end+' UTC.':(p.family?p.family.finalist+' · ':'')+Math.round(p.blend.parentB*100)+'% from Parent B. Reserved replay: '+p.windows[1].start+' to '+p.windows[1].end+' UTC.';
  const box=$('metrics');box.replaceChildren();
  const row=list=>{const x=el('div','','grid');for(const v of list)x.append(el('span',v));return x;};
  r.results.forEach((arms,i)=>{
