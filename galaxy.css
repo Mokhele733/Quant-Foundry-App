@@ -51,3 +51,99 @@ button.world-button{min-width:0;min-height:74px;display:flex;flex-direction:colu
 .world-legend span:nth-child(2) i{background:var(--world-data)}
 @media(max-width:620px){.world-shelf{grid-template-columns:repeat(4,minmax(0,1fr))}button.world-button{min-height:60px;font-size:10px}.world-orb{width:27px;height:27px}.galaxy-deck{padding:9px}.world-planet{right:-5%;top:8%}.world-horizon{bottom:-57%}}
 @media(forced-colors:active){.world-scenery{display:none}.world-button[aria-pressed=true]{outline:2px solid Highlight}}
+
+.world-focus{min-height:44px;color:#f3f7ff;background:#253553;border-color:#647ca8;padding:6px 10px;white-space:nowrap;font-size:12px}
+#canvasDialog{margin:auto;width:min(96vw,1080px);max-width:none;max-height:94vh;max-height:94dvh;padding:0;border:0;border-radius:22px;background:#10182c;color:white;overscroll-behavior:contain}
+#canvasDialog::backdrop{background:#080e21dc}
+#canvasDialog .galaxy-deck{margin:0}
+body.world-open{overflow:hidden}
+.pipeMini{display:none}
+@media(max-width:600px){
+ main{padding-inline:10px}
+ #pipeline{padding:9px}
+ #pipeline>.galaxy-deck{margin-inline:-5px}
+ .galaxy-deck{padding:8px}
+ .world-kicker{font-size:9px}
+ #worldTitle{font-size:21px}
+ .world-intro{font-size:12px}
+ .world-shelf{gap:4px;margin-block:7px}
+ button.world-button{min-height:50px;gap:4px;padding:3px 2px}
+ .world-orb{width:23px;height:23px}
+ .world-brief{min-height:32px;margin-bottom:6px}
+ .world-brief strong{font-size:13px}
+ #worldDescription{display:none}
+ .galaxy-deck #pipeCanvas{height:362px}
+ #pipeCanvas .pipeNode{width:46%;min-height:0;border-radius:10px}
+ #pipeCanvas .pipeHead{font-size:12px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #pipeCanvas .pipeMeta{display:none}
+ .pipeMini{display:block;padding:3px 5px 1px;color:#dfeaff;font-size:10px;line-height:1.22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #pipeCanvas .pipePorts{display:flex;align-items:center;min-height:44px}
+ #pipeCanvas .pipeSide{display:flex;flex-direction:row;justify-content:flex-start;min-width:0}
+ #pipeCanvas .pipeSide:empty{display:none}
+ #pipeCanvas .pipeSide:last-child{margin-left:auto;justify-content:flex-end}
+ #pipeCanvas .pipePort{min-height:44px;min-width:38px;padding:0 3px;justify-content:center;gap:3px;white-space:nowrap;font-size:10px}
+ #pipeCanvas .pipePort::before,#pipeCanvas .pipePort[data-side=out]::after{width:8px;height:8px}
+ .world-planet{top:19%;right:12%;opacity:.9;width:min(76%,246px)}
+ [data-world=solar-dusk] .world-planet{bottom:7%;right:10%}
+ .world-orbit{width:98%;right:0;top:36%}
+ .world-horizon{bottom:-59%}
+ .world-moon{left:12%;bottom:28%}
+ .world-legend{font-size:10px;gap:4px 9px}
+ #canvasDialog{margin:0;inset:0;width:100%;max-height:none;height:100%;height:100dvh;border-radius:0;overscroll-behavior:none}
+ #canvasDialog .galaxy-deck{min-height:100%;border-radius:0;padding: max(9px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+}
+
+/* Live Universes: shaded sphere artwork and lightweight moving atmospheres. */
+[data-world=galaxy]{--planet-a:#eddbff;--planet-b:#9f85ff;--planet-c:#29237d;--sky:#08071c;--fog:#456dd8;--mist:#6b48c4;--world-signal:#a9a5ff;--world-data:#ffcc88;--planet-ring:#a38aff}
+.galaxy-deck{--surface:#0b1025;border-radius:19px;background:radial-gradient(120% 75% at 100% 0,#29234a 0%,transparent 52%),var(--surface)}
+.world-shelf{grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+button.world-button{background:#111932;border-color:#35446a;transition:background .18s,border-color .18s,box-shadow .18s;}
+button.world-button[aria-pressed=true]{border-color:#a4b6f6;background:#202c55;box-shadow:inset 0 0 0 1px #a4b6f655,0 0 12px #b395ff21}
+.world-orb{width:35px;height:35px;background:transparent;box-shadow:none;filter:drop-shadow(0 0 6px var(--planet-b));transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+button.world-button:hover .world-orb,button.world-button:focus-visible .world-orb{transform:translateY(-2px) scale(1.07)}
+button.world-button:active .world-orb{transform:scale(.88)}
+.world-beacon{animation:beacon 3s ease-in-out infinite}
+@keyframes beacon{50%{box-shadow:0 0 14px 2px var(--planet-b)}}
+.world-scenery{contain:paint}
+#worldSky,.world-effect{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.world-stars{opacity:.17;background:radial-gradient(circle,#e3e9ff 0 .65px,transparent 1.35px) 8px 6px/37px 33px}
+.galaxy-deck :is(.world-planet,.world-moon){background:none;border:0;box-shadow:none;filter:drop-shadow(0 0 12px var(--planet-ring));animation:planet-float 17s ease-in-out infinite alternate;border-radius:0}
+.galaxy-deck .world-planet{width:clamp(150px,34%,300px);top:-11%;right:4%;opacity:.92}
+.galaxy-deck .world-moon{animation-delay:-5s;animation-duration:21s}
+.galaxy-deck .world-orbit{animation:orbit-shift 24s ease-in-out infinite alternate}
+@keyframes orbit-shift{to{transform:translateY(9px) rotate(-24deg) scale(1.05)}}
+@keyframes planet-float{to{transform:translate3d(-9px,13px,0) rotate(-7deg)}}
+[data-world=aurora] .world-effect{inset:-25% -25% auto;width:150%;height:103%;transform:rotate(-12deg);background:linear-gradient(108deg,transparent 16%,#31ec9c79 32%,#67b9ff98 47%,#a176f998 56%,transparent 75%);-webkit-mask-image:linear-gradient(0deg,transparent 15%,black 68%,transparent);mask-image:linear-gradient(0deg,transparent 15%,black 68%,transparent);animation:curtain 14s ease-in-out infinite alternate}
+@keyframes curtain{to{transform:translateY(12%) skewX(16deg) rotate(6deg) scaleY(.64)}}
+[data-world=obsidian] .world-effect{background:radial-gradient(ellipse at 74% 19%,#d6d9ff26,transparent 53%)}
+[data-world=daylight] .world-effect{background:radial-gradient(ellipse at 14% 65%,#ffffffaa,transparent 25%),radial-gradient(ellipse at 46% 74%,#fff,transparent 32%),radial-gradient(ellipse at 93% 40%,#fff9,transparent 27%);animation:drift 19s ease-in-out infinite alternate}
+[data-world=neon-edge] .world-effect{inset:28% -40% -35%;width:180%;height:107%;background:repeating-linear-gradient(90deg,#5cf2e53e 0 1px,transparent 1px 40px),repeating-linear-gradient(0deg,#c098fa42 0 1px,transparent 1px 24px);transform:perspective(160px) rotateX(39deg);opacity:.55;-webkit-mask-image:linear-gradient(transparent,black 75%);mask-image:linear-gradient(transparent,black 75%);animation:grid-glow 6s ease-in-out infinite alternate}
+@keyframes grid-glow{to{opacity:.26}}
+[data-world=solar-dusk] .world-effect{background:radial-gradient(ellipse at 66% 91%,#ff723bba,transparent 49%);animation:drift 23s ease-in-out infinite alternate}
+.galaxy-deck[data-world=solar-dusk] .world-planet{top:auto;bottom:-7%;right:8%}
+[data-world=ios-liquid] .world-effect,[data-world=ios-18] .world-effect{background:radial-gradient(ellipse at 30% 78%,#876cfa71,transparent 37%),radial-gradient(ellipse at 92% 42%,#8cfcffae,transparent 43%),radial-gradient(ellipse at 65% 16%,#ffc6f084,transparent 39%);animation:drift 16s ease-in-out infinite alternate}
+[data-world=ferro-glass] .world-effect{background:linear-gradient(117deg,transparent 30%,#67f5ce52,transparent 62%);animation:drift 10s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate3d(9%,9%,0) scale(1.16)}}
+.galaxy-deck .pipeNode{z-index:2;border-color:#798fb6;background:#15213a;box-shadow:0 6px 17px #03091f8a}
+.galaxy-deck .pipeNode:focus-within{z-index:3}
+.galaxy-deck #pipeLines{filter:drop-shadow(0 0 3px #a7a1ff75)}
+.signal-flow{stroke:#fff;stroke-width:1;stroke-dasharray:3 25;stroke-linecap:round;animation:signal-travel 2.4s linear infinite}
+@keyframes signal-travel{to{stroke-dashoffset:-56}}
+#pipeCanvas .pipePort.linked{color:#fff}
+#pipeCanvas .pipePort.linked::before,#pipeCanvas .pipePort.linked::after{box-shadow:0 0 0 2px #111928,0 0 8px var(--world-signal)}
+#pipeCanvas .pipePort.linked[data-type=data]::before,#pipeCanvas .pipePort.linked[data-type=data]::after{box-shadow:0 0 0 2px #111928,0 0 8px var(--world-data)}
+.wire-hint{min-height:23px;margin-top:5px;font-size:11px;color:#bfcae3}
+.world-legend span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:600px){
+ .world-shelf{display:flex;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-inline:contain;padding:1px 1px 5px}
+ .world-shelf button{flex:0 0 70px;scroll-snap-align:start;min-height:60px}
+ .world-orb{width:32px;height:32px}
+ .galaxy-deck .world-planet{width:min(63%,248px);right:9%;top:15%}
+ .galaxy-deck[data-world=solar-dusk] .world-planet{bottom:10%;right:7%}
+ #canvasDialog .galaxy-deck{min-height:100%}
+}
+@media(prefers-reduced-motion:reduce){
+ .galaxy-deck *, .galaxy-deck *::before,.galaxy-deck *::after{animation:none!important;transition:none!important}
+ .signal-flow{display:none}
+}
+@media(max-width:600px){.world-shelf{scrollbar-width:thin;scrollbar-color:#586a9a #121a34}.world-shelf::-webkit-scrollbar{height:4px}.world-shelf::-webkit-scrollbar-thumb{background:#586a9a;border-radius:4px}.world-shelf::-webkit-scrollbar-track{background:#121a34}}

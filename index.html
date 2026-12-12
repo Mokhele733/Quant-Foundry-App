@@ -19,7 +19,7 @@ main{max-width:580px;padding-left:16px;padding-right:16px}
 input[type=file]::file-selector-button{border:1px solid #cbd8ef;border-radius:9px;background:#edf3ff;color:#213771;min-height:44px;padding:5px 10px;margin-right:7px;font:inherit;font-weight:650}
 input[type=file]{width:100%;font-size:14px}button,select{font-weight:620}.primary{background:var(--blue);border-color:var(--blue);box-shadow:0 3px 10px #314eca30}.primary:disabled{box-shadow:none}.main-action{min-height:48px}.lines{gap:9px}.lines:not(.card){margin-top:0}
 .grid{font-size:13px}.scenario{font-size:15px}.generation{border-radius:13px;padding:8px;font-size:13px;overflow-wrap:anywhere}.generation[aria-pressed=true]{background:#e0e9ff}.family-note{margin:3px 0}.galaxy .family-note{color:#e3eaff}
-</style><link rel="stylesheet" href="./pipeline.css?v=7"><link rel="stylesheet" href="./galaxy.css?v=7"></head><body><main>
+</style><link rel="stylesheet" href="./pipeline.css?v=9"><link rel="stylesheet" href="./galaxy.css?v=9"></head><body><main>
 <header class="hero"><div><p class="brand">Quant Foundry / Studio Mobile</p><h1>Hybrid Lab</h1><p class="note">Pick parents. Wire a hybrid. Backtest offline.</p></div><span class="orb" aria-hidden="true"></span></header>
 <p class="ready" id="install" role="status">Preparing offline access…</p>
 <section class="card lines"><h2><span class="step" aria-hidden="true">01</span>Import an iPhone pack</h2><input id="bundle" type="file" accept=".json,application/json" aria-label="Import an iPhone pack"><p class="note">Load the shortlist and matching history together, or import your files separately below.</p><div id="shortlist" class="lines" hidden></div></section>
@@ -46,14 +46,14 @@ input[type=file]{width:100%;font-size:14px}button,select{font-weight:620}.primar
 </div>
 <div id="pipeRack" class="pipe-rack"></div></section>
 <section class="galaxy-deck" aria-labelledby="worldTitle">
- <div class="galaxy-header"><div><p class="world-kicker">Hybrid Lab · Orbital atlas</p><h3 id="worldTitle">Choose a universe</h3><p class="world-intro">Tap a planet to enter. Your chips and wires stay put.</p></div><span class="world-counter" aria-hidden="true">8 WORLDS</span></div>
- <div class="world-shelf" id="worldShelf" role="group" aria-label="Hero Vision universes"></div>
+ <div class="galaxy-header"><div><p class="world-kicker">Hybrid Lab · Live universes</p><h3 id="worldTitle">Choose a universe</h3><p class="world-intro">Swipe through the worlds. Your chips and wires stay put.</p></div><button type="button" id="focusCanvas" class="world-focus" aria-haspopup="dialog">Focus canvas</button></div>
+ <div class="world-shelf" id="worldShelf" role="group" aria-label="Choose a universe"></div>
  <div class="world-brief" aria-live="polite"><span class="world-beacon" aria-hidden="true"></span><div><strong id="worldName"></strong><span id="worldDescription"></span></div><span class="world-index" id="worldIndex" aria-hidden="true"></span></div>
  <div id="pipeCanvas" aria-label="Hybrid chip node canvas">
-  <div class="world-scenery" aria-hidden="true"><span class="world-stars"></span><span class="world-orbit"></span><span class="world-planet"></span><span class="world-moon"></span><span class="world-horizon"></span></div>
+  <div class="world-scenery" aria-hidden="true"><canvas id="worldSky"></canvas><span class="world-stars"></span><span class="world-effect"></span><span class="world-orbit"></span><canvas class="world-planet" id="mainPlanet" width="220" height="220"></canvas><canvas class="world-moon" id="moonPlanet" width="76" height="76"></canvas><span class="world-horizon"></span></div>
   <svg id="pipeLines" aria-hidden="true"></svg>
  </div>
- <div class="world-legend" aria-label="Wire colors"><span><i></i> Chip signal</span><span><i></i> Replay history</span><span>Drag or tap to wire</span></div>
+ <div class="world-legend" aria-label="Wire colors"><span><i></i> Chip signal</span><span><i></i> Replay history</span><span id="wireProgress">0 / 5 links</span></div><p id="wireHint" class="wire-hint">Drag a wire or tap its two ports.</p>
 </section>
 <details class="pipe-controls"><summary>Fine-tune the mix</summary>
 <label for="pipeWeight">Parent B share: <output id="pipeWeightLabel">50%</output></label><input id="pipeWeight" type="range" min="0" max="100" value="50">
@@ -69,4 +69,4 @@ input[type=file]{width:100%;font-size:14px}button,select{font-weight:620}.primar
 <section class="card galaxy lines" id="family" hidden><h2>Family tree</h2><p class="note family-note">Earlier replay only. Send this family to Pipeline before opening the reserved test. Opening it here uses those dates for this device. The numbers below include the tougher cost scenario.</p><div id="branches" class="pair"></div><p id="familyBase" class="family-note"></p><button id="familyToPipeline" class="primary" type="button">Use this family in Pipeline</button><button id="finalRun" type="button" disabled>Test finalist on reserved dates</button></section>
 <section class="card" id="report" hidden><h2 id="verdict"></h2><p class="note" id="summary"></p><div id="metrics"></div><div class="row"><button id="saveReport" type="button">Save report</button><button id="saveChip" type="button" disabled>Save research chip</button></div></section>
 <section class="card explain"><details><summary>How it works</summary><p class="note">The laptop prepares eligible SMC setups and modeled outcomes. This iPhone blends and scores the chips, simulates which positions get taken, and computes the result itself. It does not fetch market data or connect to MT5.</p><p class="note">Earlier data selects the blend. One later window compares the frozen blend with both parents and No chip under recorded spread, 1.5× spread, and a 0.25R extra fill penalty. A repeat of an already-used window is labeled research only. Local history cannot identify runs on another device.</p><button id="forget" type="button">Remove imported files from this device</button></details></section>
-</main><script src="./engine.js?v=6"></script><script src="./app.js?v=6"></script><script src="./pipeline.js?v=7"></script><script src="./galaxy.js?v=7"></script></body></html>
+</main><dialog id="canvasDialog" aria-labelledby="worldTitle"></dialog><script src="./engine.js?v=6"></script><script src="./app.js?v=6"></script><script src="./pipeline.js?v=9"></script><script src="./galaxy.js?v=9"></script></body></html>

@@ -66,11 +66,11 @@ window.Pipe=(()=>{
   ports[name]=n;return n;
  }
  for(const [id,[title,kind,inputs,outputs]] of Object.entries(specs)){
-  const n=el('div','','pipeNode'),head=el('div',title,'pipeHead'),meta=el('div','','pipeMeta'),row=el('div','','pipePorts');
+  const n=el('div','','pipeNode'),head=el('div',title,'pipeHead'),meta=el('div','','pipeMeta'),mini=el('div','','pipeMini'),row=el('div','','pipePorts');
   n.dataset.kind=kind;const l=el('div','','pipeSide'),r=el('div','','pipeSide');
   for(const t of inputs)l.append(port('in',...t));
   for(const t of outputs)r.append(port('out',...t));
-  row.append(l,r);n.append(head,meta,row);board.append(n);nodes[id]={n,head,meta};
+  row.append(l,r);n.append(head,meta,mini,row);board.append(n);nodes[id]={n,head,meta,mini};
   head.addEventListener('pointerdown',e=>{
    if(e.button!==0||state.busy||running)return;e.preventDefault();head.setPointerCapture(e.pointerId);
    const box=n.getBoundingClientRect();drag={id,dx:e.clientX-box.left,dy:e.clientY-box.top};
@@ -99,7 +99,7 @@ window.Pipe=(()=>{
   }
   const twin=dst==='mix.a'?'mix.b':dst==='mix.b'?'mix.a':null;
   if(twin&&wire[twin]===src){message='Use a different parent for the second input.';sync();return;}
-  wire[dst]=src;armed=null;changed();
+  wire[dst]=src;armed=null;changed();ports[dst].dispatchEvent(new Event('qf-wire',{bubbles:true}));
  }
  let cblock={until:0,ports:[]};
  for(const [id,n] of Object.entries(ports)){
@@ -125,25 +125,34 @@ window.Pipe=(()=>{
   svg.replaceChildren();const r=svg.getBoundingClientRect();
   const xy=(id)=>{const p=ports[id],q=p.getBoundingClientRect();return [q.left-r.left+(p.dataset.side==='out'?q.width-10:10),q.top-r.top+q.height/2];};
   function line(a,b,color,ghost=false){
-   const path=document.createElementNS('http://www.w3.org/2000/svg','path'),k=Math.max(22,Math.abs(a[0]-b[0])*.42);
-   path.setAttribute('d',`M ${a[0]} ${a[1]} C ${a[0]+k} ${a[1]}, ${b[0]-k} ${b[1]}, ${b[0]} ${b[1]}`);
+   const ns='http://www.w3.org/2000/svg', path=document.createElementNS(ns,'path'),k=Math.max(17,Math.abs(a[0]-b[0])*.34);
+   const d=`M ${a[0]} ${a[1]} C ${a[0]+k} ${a[1]+4}, ${b[0]-k} ${b[1]-8}, ${b[0]} ${b[1]}`;
+   path.setAttribute('d',d);
    path.setAttribute('fill','none');path.setAttribute('stroke',color);path.setAttribute('stroke-width','2.5');if(ghost)path.setAttribute('stroke-dasharray','5 4');svg.append(path);
+   if(!ghost){const flow=path.cloneNode();flow.setAttribute('class','signal-flow');svg.append(flow);}
   }
   for(const [inlet,outlet] of Object.entries(wire))line(xy(outlet),xy(inlet),ports[outlet].dataset.type==='data'?'var(--world-data, #ffcd78)':'var(--world-signal, #73f3c8)');
   if(float&&armed)line(xy(armed),[float[0]-r.left,float[1]-r.top],'#b4a8ff',true);
-  for(const [id,p] of Object.entries(ports))p.classList.toggle('armed',id===armed);
+  for(const [id,p] of Object.entries(ports)){
+   p.classList.toggle('armed',id===armed);
+   p.classList.toggle('linked',!!wire[id]||Object.values(wire).includes(id));
+  }
+  const count=Object.keys(wire).length;
+  $('wireProgress').textContent=count+' / 5 links';
+  $('wireHint').textContent=message||(armed?'Output selected. Tap a matching input.':count===5?'All links connected. Return to the Lab to build.':'Drag a wire or tap its two ports.');
  }
  let lastWidth=0;
  function layout(force=false){
   const w=board.clientWidth;if(!w)return;
   if(w===lastWidth&&!force){draw();return;}lastWidth=w;
-  const wide=w>=620;
-  const map=wide?{a:[.04,22],b:[.04,180],data:[.26,355],mix:[.28,92],gate:[.52,217],out:[.75,100]}:
+  const wide=w>=620, compact=matchMedia('(max-width: 600px)').matches;
+  const map=compact?{a:[.025,14],b:[.51,14],mix:[.025,133],data:[.51,133],gate:[.025,252],out:[.51,252]}:wide?{a:[.04,22],b:[.04,180],data:[.26,355],mix:[.28,92],gate:[.52,217],out:[.75,100]}:
     {a:[.04,14],b:[.52,14],mix:[.04,154],data:[.52,154],gate:[.30,319],out:[.30,483]};
   for(const [id,[x,y]] of Object.entries(map)){const n=nodes[id].n;n.style.left=Math.min(x*w,w-n.offsetWidth-6)+'px';n.style.top=y+'px';}
   draw();
  }
  new ResizeObserver(()=>layout()).observe(board);
+ matchMedia('(max-width: 600px)').addEventListener('change',()=>layout(true));
  function blocker(){
   if(!state.a||!state.b||!state.historyFile)return 'Load history and two original parents above.';
   if(!catalog().length)return 'Run Family first to create the source shortlist and backtest results.';
@@ -161,11 +170,15 @@ window.Pipe=(()=>{
    const e=input(side);
    nodes[side].head.textContent='Source '+side.toUpperCase()+(e?' · '+e.name:'');
    nodes[side].meta.textContent=e?p.scope.timeframe+' · '+fmt(e.metrics):'Choose a ranked source above';
+   nodes[side].mini.textContent=e?p.scope.timeframe+' · '+e.metrics.positions+' positions':'Pick a chip above';
   }
   nodes.data.meta.textContent=p?p.scope.market+' · '+p.scope.timeframe:'Import a pack above';
   nodes.mix.meta.textContent='Pick which parent supplies each input';
   nodes.gate.meta.textContent='Learn cutoff from earlier dates';
   nodes.out.meta.textContent=candidate?'One hybrid built':'One custom chip';
+  nodes.data.mini.textContent=p?p.scope.timeframe+' · Earlier dates':'Load history above';
+  nodes.mix.mini.textContent='Combine scores';nodes.gate.mini.textContent='Set cutoff';
+  nodes.out.mini.textContent=candidate?'Hybrid built':'One custom chip';
   const why=blocker();
   $('pipeStatus').textContent=message||why||'Pipeline wired. Build a hybrid and preview it on earlier data.';
   for(const n of [...Object.values(ports),...Object.values(selectors),$('pipeReset'),$('pipeWeight'),$('pipeBias'),$('pipeGate')])n.disabled=lock;
